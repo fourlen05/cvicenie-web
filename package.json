@@ -1,0 +1,16 @@
+{
+  "name": "web-v1-knihovna",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Webová aplikácia knižnice s Node.js a MySQL",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.2",
+    "cookie-parser": "^1.4.7",
+    "express": "^4.21.2",
+    "mysql2": "^3.14.1"
+  }
+}
