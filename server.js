@@ -1,22 +1,40 @@
+require("dotenv").config();
+
 const express = require("express");
 const mysql = require("mysql2");
 const bcrypt = require("bcryptjs");
 const cookieParser = require("cookie-parser");
+const cors = require("cors");
 const app = express();
 
 app.use(express.json());
 app.use(cookieParser());
 app.use(express.static(__dirname));
 
+const isProduction = process.env.NODE_ENV === "production";
+const corsOrigin = (process.env.CORS_ORIGIN || "http://localhost:3000").replace(/\/+$/, "");
+
+app.use(cors({
+  origin(origin, callback) {
+    if (!origin || origin === corsOrigin) return callback(null, true);
+    callback(new Error("Povoleny origin neodpoveda CORS konfiguracii"));
+  },
+  credentials: true
+}));
+
 const db = mysql.createConnection({
-  host: "localhost",
-  user: "root",
-  password: "",
-  database: "kniznica_db"
+  host: process.env.DB_HOST || "localhost",
+  port: Number(process.env.DB_PORT || 3306),
+  user: process.env.DB_USER || "root",
+  password: process.env.DB_PASSWORD || "",
+  database: process.env.DB_NAME || "kniznica_db"
 });
 
 db.connect(error => {
-  if (error) console.log("Chyba databazy:", error);
+  if (error) {
+    if (isProduction) console.error("Databaza sa nepripojila");
+    else console.error("Chyba databazy:", error);
+  }
   else console.log("Databaza pripojena");
 });
 
@@ -191,6 +209,7 @@ app.post("/api/prihlasenie", (req, res) => {
       res.cookie("user_id", pouzivatel.id, {
         httpOnly: true,
         sameSite: "lax",
+        secure: isProduction,
         maxAge: 3600000,
         path: "/"
       });
@@ -368,8 +387,30 @@ app.get("/api/vystupy/:typ", (req, res) => {
   }
 
   db.query(sql, parametre, (error, riadky) => {
-    if (error) return res.status(500).send(`Chyba SQL: ${error.message}`);
+    if (error) {
+      if (!isProduction) console.error("Chyba SQL:", error);
+      return res.status(500).send("Chyba SQL");
+    }
     res.json(riadky);
+  });
+});
+
+app.get("/health", (req, res) => {
+  db.query("SELECT 1 AS stav", (error) => {
+    if (error) {
+      if (!isProduction) console.error("Healthcheck - chyba databazy:", error);
+      return res.status(503).json({
+        stav: "chyba",
+        aplikacia: "nedostupna",
+        databaza: "nedostupna"
+      });
+    }
+
+    res.status(200).json({
+      stav: "ok",
+      aplikacia: "dostupna",
+      databaza: "dostupna"
+    });
   });
 });
 
@@ -377,4 +418,5 @@ app.use((req, res) => {
   res.status(404).sendFile(__dirname + "/404.html");
 });
 
-app.listen(3000, () => console.log("http://localhost:3000"));
+const port = Number(process.env.PORT || 3000);
+app.listen(port, () => console.log(`Server bezi na porte ${port}`));
